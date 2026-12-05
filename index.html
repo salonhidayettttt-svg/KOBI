@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEVA KOBİ - Tahsilat & Cari Takip Sistemi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        .whatsapp-btn { background-color: #25D366; transition: all 0.2s; }
+        .whatsapp-btn:hover { background-color: #1ebe5d; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-16">
+
+    <!-- Üst Başlık -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-950 p-2.5 rounded-xl font-extrabold text-xl">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">DEVA KOBİ <span class="text-amber-400">TAHSİLAT</span></h1>
+                    <p class="text-xs text-slate-400">İşletme Cari & WhatsApp Bilgilendirme Paneli</p>
+                </div>
+            </div>
+            <button onclick="openModal()" class="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-5 py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-plus"></i> Yeni İşletme Ekle
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 mt-6">
+        
+        <!-- Özet Kartları -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Anlaşılan Tutar</p>
+                    <h2 id="statToplam" class="text-2xl font-extrabold text-slate-900 mt-1">0 ₺</h2>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Alınan (Ödenen)</p>
+                    <h2 id="statOdenen" class="text-2xl font-extrabold text-emerald-600 mt-1">0 ₺</h2>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Kalan Alacak</p>
+                    <h2 id="statKalan" class="text-2xl font-extrabold text-rose-600 mt-1">0 ₺</h2>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Arama ve Filtreleme -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-6 flex flex-col sm:flex-row gap-3 justify-between">
+            <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400"></i>
+                <input type="text" id="searchInput" onkeyup="renderList()" placeholder="İşletme adı, yetkili veya telefon ara..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-amber-500">
+            </div>
+            <select id="filterSelect" onchange="renderList()" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:border-amber-500">
+                <option value="all">Tüm İşletmeler</option>
+                <option value="unpaid">Bakiyesi Kalanlar</option>
+                <option value="overdue">Ödeme Tarihi Geçenler / Bugün</option>
+                <option value="paid">Borcu Bitenler</option>
+            </select>
+        </div>
+
+        <!-- Yükleniyor Göstergesi -->
+        <div id="loading" class="text-center py-12 text-slate-500">
+            <i class="fa-solid fa-circle-notch fa-spin text-3xl text-amber-500 mb-2"></i>
+            <p class="text-sm font-medium">Veriler yükleniyor...</p>
+        </div>
+
+        <!-- İşletme Kartları Listesi -->
+        <div id="businessList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+    </main>
+
+    <!-- İşletme Ekle / Düzenle Modal -->
+    <div id="businessModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-4">
+                <h3 id="modalTitle" class="text-lg font-bold text-slate-900">Yeni İşletme Kaydı</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="businessForm" onsubmit="saveBusiness(event)" class="space-y-4">
+                <input type="hidden" id="editId">
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">İşletme Adı *</label>
+                    <input type="text" id="isletmeAdi" required placeholder="Örn: Yıldız Oto Galeri" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Yetkili İsim Soyisim *</label>
+                        <input type="text" id="yetkiliAdi" required placeholder="Örn: Ahmet Yılmaz" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Cep Telefonu *</label>
+                        <input type="tel" id="telefon" required placeholder="05XX XXX XX XX" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Toplam Tutar (₺) *</label>
+                        <input type="number" step="0.01" id="toplamTutar" oninput="calcRemaining()" required placeholder="0" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-700 mb-1">Alınan / Ödenen (₺)</label>
+                        <input type="number" step="0.01" id="odenenTutar" oninput="calcRemaining()" value="0" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold text-emerald-700 focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-rose-700 mb-1">Kalan Bakiye (₺)</label>
+                        <input type="number" id="kalanTutar" readonly value="0" class="w-full px-3 py-2 bg-rose-50 border border-rose-200 rounded-lg text-sm font-extrabold text-rose-700">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Kalan Ödeme / Tahsilat Tarihi</label>
+                    <input type="date" id="odemeTarihi" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500">
+                    <p class="text-[11px] text-slate-400 mt-1">Kalan tutarı hangi tarihte alacağınızı seçin.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Açıklama / Hizmet Notu (Opsiyonel)</label>
+                    <input type="text" id="notlar" placeholder="Örn: Web sitesi + Sosyal medya yönetimi" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closeModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">İptal</button>
+                    <button type="submit" id="saveBtn" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Hızlı Ödeme Al Modal -->
+    <div id="paymentModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+                <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-hand-holding-dollar text-emerald-600 mr-2"></i>Ödeme Ekle</h3>
+                <button onclick="closePaymentModal()" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p id="payBusinessName" class="text-sm font-bold text-slate-700 mb-1"></p>
+            <p id="payCurrentRemaining" class="text-xs text-rose-600 font-semibold mb-4"></p>
+            
+            <form onsubmit="addQuickPayment(event)" class="space-y-4">
+                <input type="hidden" id="payBusinessId">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Alınan Ödeme Tutarı (₺) *</label>
+                    <input type="number" step="0.01" id="yeniAlinanTutar" required placeholder="Örn: 2500" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-base font-bold text-emerald-700 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Kalan Varsa Yeni Tahsilat Tarihi</label>
+                    <input type="date" id="yeniOdemeTarihi" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500">
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closePaymentModal()" class="flex-1 py-2.5 bg-slate-100 text-slate-700 font-semibold rounded-xl text-sm">Vazgeç</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm">Ödemeyi İşle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- WhatsApp Mesaj Seçim Modal -->
+    <div id="wpModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-brands fa-whatsapp text-2xl text-[#25D366]"></i> WhatsApp Bilgilendirme
+                </h3>
+                <button onclick="closeWpModal()" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="flex gap-2 mb-3">
+                <button type="button" onclick="setWpTemplate('durum')" class="flex-1 py-2 px-3 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold text-slate-700">📊 Güncel Hesap Özeti</button>
+                <button type="button" onclick="setWpTemplate('alindi')" class="flex-1 py-2 px-3 bg-emerald-50 hover:bg-emerald-100 rounded-lg text-xs font-bold text-emerald-700">✅ Ödeme Teşekkürü</button>
+                <button type="button" onclick="setWpTemplate('hatirlatma')" class="flex-1 py-2 px-3 bg-amber-50 hover:bg-amber-100 rounded-lg text-xs font-bold text-amber-800">⏰ Ödeme Hatırlatma</button>
+            </div>
+
+            <textarea id="wpMessageText" rows="7" class="w-full p-3.5 border border-slate-300 rounded-xl text-sm leading-relaxed focus:outline-none focus:border-[#25D366]"></textarea>
+
+            <div class="flex gap-3 mt-4">
+                <button type="button" onclick="closeWpModal()" class="px-4 py-2.5 bg-slate-100 text-slate-700 font-semibold rounded-xl text-sm">Kapat</button>
+                <a id="wpSendLink" href="#" target="_blank" onclick="closeWpModal()" class="flex-1 py-2.5 whatsapp-btn text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 shadow">
+                    <i class="fa-brands fa-whatsapp text-lg"></i> WhatsApp'ta Gönder
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK & Uygulama Mantığı -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDpMX1Y6zUFO5vN6YDTIC6SW_Q9XyYW_bY",
+            authDomain: "devakobi-1dc39.firebaseapp.com",
+            projectId: "devakobi-1dc39",
+            storageBucket: "devakobi-1dc39.firebasestorage.app",
+            messagingSenderId: "940387005326",
+            appId: "1:940387005326:web:e3d1d53dda3ae75440aadf"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const colRef = collection(db, "isletmeler");
+
+        let businesses = [];
+        let activeWpBusiness = null;
+
+        // Gerçek zamanlı veri dinleyici
+        const q = query(colRef, orderBy("olusturmaTarihi", "desc"));
+        onSnapshot(q, (snapshot) => {
+            businesses = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+            document.getElementById("loading").style.display = "none";
+            updateStats();
+            renderList();
+        }, (error) => {
+            console.error(error);
+            document.getElementById("loading").innerHTML = `<p class="text-rose-600 font-bold">Bağlantı hatası! Firestore Rules ayarlarını kontrol edin.</p>`;
+        });
+
+        // Para formatlayıcı
+        const formatMoney = (val) => {
+            return Number(val || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' ₺';
+        };
+
+        // Tarih formatlayıcı
+        const formatDate = (dateStr) => {
+            if (!dateStr) return "Belirtilmedi";
+            const [y, m, d] = dateStr.split('-');
+            return `${d}.${m}.${y}`;
+        };
+
+        // Üst İstatistikleri Güncelle
+        function updateStats() {
+            let toplam = 0, odenen = 0, kalan = 0;
+            businesses.forEach(b => {
+                toplam += Number(b.toplamTutar || 0);
+                odenen += Number(b.odenenTutar || 0);
+                kalan += Number(b.kalanTutar || 0);
+            });
+            document.getElementById("statToplam").innerText = formatMoney(toplam);
+            document.getElementById("statOdenen").innerText = formatMoney(odenen);
+            document.getElementById("statKalan").innerText = formatMoney(kalan);
+        }
+
+        // Listeyi Ekrana Çiz
+        window.renderList = function() {
+            const search = document.getElementById("searchInput").value.toLowerCase();
+            const filter = document.getElementById("filterSelect").value;
+            const container = document.getElementById("businessList");
+            const today = new Date().toISOString().split('T')[0];
+
+            const filtered = businesses.filter(b => {
+                const matchText = (b.isletmeAdi || "").toLowerCase().includes(search) ||
+                                  (b.yetkiliAdi || "").toLowerCase().includes(search) ||
+                                  (b.telefon || "").includes(search);
+                if (!matchText) return false;
+
+                const kalan = Number(b.kalanTutar || 0);
+                if (filter === "unpaid") return kalan > 0;
+                if (filter === "paid") return kalan <= 0;
+                if (filter === "overdue") return kalan > 0 && b.odemeTarihi && b.odemeTarihi <= today;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-10 text-center text-slate-400 border border-slate-200">Kayıtlı işletme bulunamadı.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(b => {
+                const kalan = Number(b.kalanTutar || 0);
+                const isPaid = kalan <= 0;
+                const isOverdue = !isPaid && b.odemeTarihi && b.odemeTarihi < today;
+                const isToday = !isPaid && b.odemeTarihi && b.odemeTarihi === today;
+
+                let badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Bekleyen Ödeme</span>`;
+                if (isPaid) badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Ödeme Tamamlandı</span>`;
+                else if (isOverdue) badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Tarihi Geçti!</span>`;
+                else if (isToday) badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">Bugün Tahsilat</span>`;
+
+                return `
+                <div class="bg-white rounded-2xl shadow-sm border ${isOverdue ? 'border-rose-300' : 'border-slate-200'} p-5 flex flex-col justify-between hover:shadow-md transition">
+                    <div>
+                        <div class="flex justify-between items-start gap-2 mb-3">
+                            <div>
+                                <h3 class="font-extrabold text-base text-slate-900 leading-snug">${b.isletmeAdi}</h3>
+                                <p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-user mr-1"></i> ${b.yetkiliAdi} • <span class="font-medium text-slate-700">${b.telefon}</span></p>
+                            </div>
+                            ${badgeHtml}
+                        </div>
+
+                        ${b.notlar ? `<p class="text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg mb-3 border border-slate-100">${b.notlar}</p>` : ''}
+
+                        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100 text-center mb-3">
+                            <div>
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Toplam</span>
+                                <span class="text-sm font-extrabold text-slate-800">${formatMoney(b.toplamTutar)}</span>
+                            </div>
+                            <div class="border-x border-slate-200">
+                                <span class="block text-[10px] font-bold text-emerald-600 uppercase">Alınan</span>
+                                <span class="text-sm font-extrabold text-emerald-600">${formatMoney(b.odenenTutar)}</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] font-bold text-rose-600 uppercase">Kalan</span>
+                                <span class="text-sm font-extrabold ${isPaid ? 'text-slate-400' : 'text-rose-600'}">${formatMoney(kalan)}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs text-slate-600 mb-4 px-1">
+                            <span><i class="fa-regular fa-calendar mr-1 text-amber-600"></i> Tahsilat Tarihi:</span>
+                            <span class="font-bold ${isOverdue ? 'text-rose-600' : 'text-slate-800'}">${isPaid ? 'Borç Yok' : formatDate(b.odemeTarihi)}</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                        <button onclick="openWpModal('${b.id}')" class="flex-1 whatsapp-btn text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+                            <i class="fa-brands fa-whatsapp text-base"></i> Mesaj Gönder
+                        </button>
+                        ${!isPaid ? `
+                        <button onclick="openPaymentModal('${b.id}')" title="Ödeme Ekle" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold py-2.5 px-3 rounded-xl">
+                            <i class="fa-solid fa-plus"></i> Ödeme Al
+                        </button>` : ''}
+                        <button onclick="editBusiness('${b.id}')" title="Düzenle" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2.5 px-3 rounded-xl">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button onclick="deleteBusiness('${b.id}', '${b.isletmeAdi}')" title="Sil" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold py-2.5 px-3 rounded-xl">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        };
+
+        // Kalan tutar otomatik hesaplama
+        window.calcRemaining = function() {
+            const toplam = parseFloat(document.getElementById("toplamTutar").value) || 0;
+            const odenen = parseFloat(document.getElementById("odenenTutar").value) || 0;
+            const kalan = Math.max(0, toplam - odenen);
+            document.getElementById("kalanTutar").value = kalan;
+        };
+
+        // Ekle / Düzenle Modal İşlemleri
+        window.openModal = function() {
+            document.getElementById("businessForm").reset();
+            document.getElementById("editId").value = "";
+            document.getElementById("kalanTutar").value = "0";
+            document.getElementById("modalTitle").innerText = "Yeni İşletme Kaydı";
+            document.getElementById("businessModal").classList.replace("hidden", "flex");
+        };
+
+        window.closeModal = function() {
+            document.getElementById("businessModal").classList.replace("flex", "hidden");
+        };
+
+        window.editBusiness = function(id) {
+            const b = businesses.find(x => x.id === id);
+            if (!b) return;
+            document.getElementById("editId").value = b.id;
+            document.getElementById("isletmeAdi").value = b.isletmeAdi;
+            document.getElementById("yetkiliAdi").value = b.yetkiliAdi;
+            document.getElementById("telefon").value = b.telefon;
+            document.getElementById("toplamTutar").value = b.toplamTutar;
+            document.getElementById("odenenTutar").value = b.odenenTutar;
+            document.getElementById("kalanTutar").value = b.kalanTutar;
+            document.getElementById("odemeTarihi").value = b.odemeTarihi || "";
+            document.getElementById("notlar").value = b.notlar || "";
+            document.getElementById("modalTitle").innerText = "İşletme Bilgilerini Düzenle";
+            document.getElementById("businessModal").classList.replace("hidden", "flex");
+        };
+
+        window.saveBusiness = async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById("saveBtn");
+            btn.disabled = true;
+            btn.innerText = "Kaydediliyor...";
+
+            const id = document.getElementById("editId").value;
+            const toplamTutar = parseFloat(document.getElementById("toplamTutar").value) || 0;
+            const odenenTutar = parseFloat(document.getElementById("odenenTutar").value) || 0;
+            const kalanTutar = Math.max(0, toplamTutar - odenenTutar);
+
+            const data = {
+                isletmeAdi: document.getElementById("isletmeAdi").value.trim(),
+                yetkiliAdi: document.getElementById("yetkiliAdi").value.trim(),
+                telefon: document.getElementById("telefon").value.trim(),
+                toplamTutar,
+                odenenTutar,
+                kalanTutar,
+                odemeTarihi: document.getElementById("odemeTarihi").value,
+                notlar: document.getElementById("notlar").value.trim(),
+                guncellemeTarihi: new Date().toISOString()
+            };
+
+            try {
+                if (id) {
+                    await updateDoc(doc(db, "isletmeler", id), data);
+                } else {
+                    data.olusturmaTarihi = new Date().toISOString();
+                    await addDoc(colRef, data);
+                }
+                closeModal();
+            } catch (err) {
+                alert("Hata oluştu: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Kaydet";
+            }
+        };
+
+        // Hızlı Ödeme Ekleme
+        window.openPaymentModal = function(id) {
+            const b = businesses.find(x => x.id === id);
+            if (!b) return;
+            document.getElementById("payBusinessId").value = b.id;
+            document.getElementById("payBusinessName").innerText = `${b.isletmeAdi} (${b.yetkiliAdi})`;
+            document.getElementById("payCurrentRemaining").innerText = `Mevcut Kalan Bakiye: ${formatMoney(b.kalanTutar)}`;
+            document.getElementById("yeniAlinanTutar").value = "";
+            document.getElementById("yeniOdemeTarihi").value = b.odemeTarihi || "";
+            document.getElementById("paymentModal").classList.replace("hidden", "flex");
+        };
+
+        window.closePaymentModal = function() {
+            document.getElementById("paymentModal").classList.replace("flex", "hidden");
+        };
+
+        window.addQuickPayment = async function(e) {
+            e.preventDefault();
+            const id = document.getElementById("payBusinessId").value;
+            const b = businesses.find(x => x.id === id);
+            if (!b) return;
+
+            const eklenen = parseFloat(document.getElementById("yeniAlinanTutar").value) || 0;
+            const yeniOdenen = Number(b.odenenTutar || 0) + eklenen;
+            const yeniKalan = Math.max(0, Number(b.toplamTutar || 0) - yeniOdenen);
+            const yeniTarih = document.getElementById("yeniOdemeTarihi").value;
+
+            await updateDoc(doc(db, "isletmeler", id), {
+                odenenTutar: yeniOdenen,
+                kalanTutar: yeniKalan,
+                odemeTarihi: yeniKalan > 0 ? yeniTarih : "",
+                guncellemeTarihi: new Date().toISOString()
+            });
+
+            closePaymentModal();
+            // Ödeme alındıktan sonra otomatik WhatsApp bilgilendirme penceresini aç
+            openWpModal(id, 'alindi');
+        };
+
+        // İşletme Silme
+        window.deleteBusiness = async function(id, name) {
+            if (confirm(`"${name}" işletmesini ve tüm ödeme kayıtlarını silmek istediğinize emin misiniz?`)) {
+                await deleteDoc(doc(db, "isletmeler", id));
+            }
+        };
+
+        // WhatsApp Telefon Numarası Temizleme (Türkiye Formatı 905XXXXXXXXX)
+        function formatPhoneForWp(rawPhone) {
+            let digits = (rawPhone || "").replace(/\D/g, "");
+            if (digits.startsWith("0")) digits = "9" + digits;
+            else if (digits.length === 10 && digits.startsWith("5")) digits = "90" + digits;
+            return digits;
+        }
+
+        // WhatsApp Mesaj Penceresi
+        window.openWpModal = function(id, defaultType = 'durum') {
+            activeWpBusiness = businesses.find(x => x.id === id);
+            if (!activeWpBusiness) return;
+            setWpTemplate(defaultType);
+            document.getElementById("wpModal").classList.replace("hidden", "flex");
+        };
+
+        window.closeWpModal = function() {
+            document.getElementById("wpModal").classList.replace("flex", "hidden");
+        };
+
+        window.setWpTemplate = function(type) {
+            if (!activeWpBusiness) return;
+            const b = activeWpBusiness;
+            const toplam = formatMoney(b.toplamTutar);
+            const odenen = formatMoney(b.odenenTutar);
+            const kalan = formatMoney(b.kalanTutar);
+            const tarih = formatDate(b.odemeTarihi);
+
+            let msg = "";
+            if (type === 'alindi') {
+                msg = `Sayın ${b.yetkiliAdi} (${b.isletmeAdi}),\n\nÖdemeniz tarafımıza ulaşmıştır, teşekkür ederiz.\n\n• Toplam Tutar: ${toplam}\n• Toplam Ödenen: ${odenen}\n• Kalan Bakiye: ${kalan}${Number(b.kalanTutar) > 0 && b.odemeTarihi ? `\n• Kalan Ödeme Tarihi: ${tarih}` : ''}\n\nİyi çalışmalar dileriz.`;
+            } else if (type === 'hatirlatma') {
+                msg = `Sayın ${b.yetkiliAdi} (${b.isletmeAdi}),\n\nHesabınıza ait kalan ${kalan} tutarındaki ödemenin tahsilat tarihi ${tarih} olarak görünmektedir.\n\nBilginize sunar, iyi çalışmalar dileriz.`;
+            } else {
+                msg = `Sayın ${b.yetkiliAdi} (${b.isletmeAdi}),\n\nGüncel hesap dökümünüz aşağıdadır:\n\n• Toplam Tutar: ${toplam}\n• Ödenen Tutar: ${odenen}\n• Kalan Bakiye: ${kalan}${Number(b.kalanTutar) > 0 && b.odemeTarihi ? `\n• Planlanan Ödeme Tarihi: ${tarih}` : ''}\n\nİyi çalışmalar dileriz.`;
+            }
+
+            const textarea = document.getElementById("wpMessageText");
+            textarea.value = msg;
+            updateWpLink();
+            textarea.oninput = updateWpLink;
+        };
+
+        function updateWpLink() {
+            if (!activeWpBusiness) return;
+            const phone = formatPhoneForWp(activeWpBusiness.telefon);
+            const text = encodeURIComponent(document.getElementById("wpMessageText").value);
+            document.getElementById("wpSendLink").href = `https://wa.me/${phone}?text=${text}`;
+        }
+    </script>
+</body>
+</html>
